@@ -97,11 +97,24 @@ metadata:
     kueue.x-k8s.io/spark-connect-idle-timeout: 15m
 ```
 
-Automatic idle suspension is pending RHAIGW-751. C2 needs a fresh,
-healthy activity report tied to the current server Pod. The idle clock
-starts at Ready before the first client RPC. Keepalives do not reset it,
-and an in-flight RPC prevents suspension. C2 keeps quota reserved
-until C1 finishes tearing down the server and executors.
+Automatic idle suspension requires a C1 deployment with the RHAIGW-751
+activity proxy and its Pod annotation RBAC enabled. C2 uses the server
+Pod's Ready transition before the first client RPC and the latest RPC
+activity after that. HTTP/2 keepalives do not advance the idle clock.
+C1 continues reporting activity while an RPC runs.
+
+C2 waits for a successful heartbeat at or after the idle deadline and
+checks that the report belongs to the current Ready server Pod. Missing
+or stale heartbeats pause idle suspension. The freshness window is 30
+seconds, so a shorter configured timeout uses that window as its minimum.
+
+C2 keeps quota reserved until C1 finishes tearing down the server and
+executors. After teardown and quota release, remove the idle marker to
+requeue the SparkConnect for fresh admission:
+
+```sh
+kubectl annotate sparkconnect spark-connect kueue.x-k8s.io/spark-connect-idle-suspended-
+```
 
 ## Sample SparkConnect
 

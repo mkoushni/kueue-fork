@@ -17,6 +17,7 @@ limitations under the License.
 package sparkconnect
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -32,6 +33,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/apimachinery/pkg/util/yaml"
@@ -69,6 +71,9 @@ func TestSparkConnectAdmissionLifecycle(t *testing.T) {
 	if sparkCRD == "" {
 		sparkCRD = filepath.Join(root, "dep-crds", "spark-operator-crds", "sparkoperator.k8s.io_sparkconnects.yaml")
 	}
+	sparkCRDContents, err := os.ReadFile(sparkCRD)
+	must(t, err)
+	activityContract := bytes.Contains(sparkCRDContents, []byte("sessionActivityReporterTime:"))
 	opts := sparkConnectWebhooks(t, filepath.Join(root, "config", "components", "webhook", "manifests.yaml"))
 	env := &envtest.Environment{
 		CRDDirectoryPaths: []string{
@@ -205,15 +210,43 @@ func TestSparkConnectAdmissionLifecycle(t *testing.T) {
 		return time.Now().After(until), nil
 	})
 
-	// Simulate C1's cleanup states. While teardown is in progress, quota
-	// must remain reserved even though the SparkConnect spec is suspended.
+	// With the RHAIGW-751 CRD, drive automatic suspension via C1's published
+	// status and heartbeat. Older CRDs still exercise teardown and resume.
 	must(t, cl.Get(ctx, key, conn))
-	conn.Status.State = spark.SparkConnectStateReady
-	must(t, cl.Status().Update(ctx, conn))
 	const idleMarker = "kueue.x-k8s.io/spark-connect-idle-suspended"
-	conn.Annotations[idleMarker] = "true"
-	conn.Spec.Suspend = ptr.To(true)
-	must(t, cl.Update(ctx, conn))
+	if activityContract {
+		now := time.Now().UTC()
+		readySince := now.Add(-20 * time.Minute).Format(time.RFC3339)
+		driver.Annotations["sparkoperator.k8s.io/session-activity-reporter"] = now.Format(time.RFC3339)
+		must(t, cl.Update(ctx, driver))
+		driver.Status.Conditions = []corev1.PodCondition{{
+			Type: corev1.PodReady, Status: corev1.ConditionTrue, LastTransitionTime: metav1.NewTime(now.Add(-20 * time.Minute)),
+		}}
+		must(t, cl.Status().Update(ctx, driver))
+		raw := &unstructured.Unstructured{}
+		raw.SetGroupVersionKind(spark.GroupVersion.WithKind("SparkConnect"))
+		must(t, cl.Get(ctx, key, raw))
+		must(t, unstructured.SetNestedMap(raw.Object, map[string]any{
+			"state": "Ready", "server": map[string]any{"podName": driver.Name},
+			"sessionActivityServerPodUID": string(driver.UID), "sessionActivityReporterTime": now.Format(time.RFC3339),
+			"conditions": []any{
+				map[string]any{"type": "ServerPodReady", "status": "True", "reason": "ServerPodReady", "message": "Ready", "lastTransitionTime": readySince},
+				map[string]any{"type": "SessionActivityReporting", "status": "Unknown", "reason": "AwaitingFirstObservation", "message": "No RPC yet", "lastTransitionTime": readySince},
+			},
+		}, "status"))
+		must(t, cl.Status().Update(ctx, raw))
+		eventually(t, ctx, func() (bool, error) {
+			err := cl.Get(ctx, key, conn)
+			return err == nil && ptr.Deref(conn.Spec.Suspend, false) && conn.Annotations[idleMarker] == "true", err
+		})
+		t.Log("C2 automatically requested idle suspension using the RHAIGW-751 status")
+	} else {
+		conn.Status.State = spark.SparkConnectStateReady
+		must(t, cl.Status().Update(ctx, conn))
+		conn.Annotations[idleMarker] = "true"
+		conn.Spec.Suspend = ptr.To(true)
+		must(t, cl.Update(ctx, conn))
+	}
 	conn.Status.State = spark.SparkConnectStateSuspending
 	must(t, cl.Status().Update(ctx, conn))
 	must(t, cl.Get(ctx, wlKey, wl))

@@ -57,7 +57,7 @@ func init() {
 		NewJob:                          NewJob,
 		NewReconciler:                   NewReconciler,
 		SetupWebhook:                    SetupWebhook,
-		NewAdditionalReconcilers:        []jobframework.ReconcilerFactory{newPodReconciler},
+		NewAdditionalReconcilers:        []jobframework.ReconcilerFactory{newPodReconciler, newIdleReconciler},
 		JobType:                         &sparkv1alpha1.SparkConnect{},
 		AddToScheme:                     sparkv1alpha1.AddToScheme,
 		CanSupportIntegration:           CanSupportIntegration,

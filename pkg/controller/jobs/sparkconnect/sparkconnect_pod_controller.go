@@ -126,11 +126,11 @@ func (r *podReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 	return ctrl.Result{}, nil
 }
 
-func workloadKey(conn *sparkv1alpha1.SparkConnect) client.ObjectKey {
-	return client.ObjectKey{Namespace: conn.Namespace, Name: GetWorkloadNameForSparkConnect(conn.Name, conn.UID)}
+func workloadKey(conn client.Object) client.ObjectKey {
+	return client.ObjectKey{Namespace: conn.GetNamespace(), Name: GetWorkloadNameForSparkConnect(conn.GetName(), conn.GetUID())}
 }
 
-func isAdmittedForStart(conn *sparkv1alpha1.SparkConnect, wl *kueue.Workload) bool {
+func isAdmittedForStart(conn client.Object, wl *kueue.Workload) bool {
 	return metav1.IsControlledBy(wl, conn) &&
 		wl.DeletionTimestamp.IsZero() &&
 		wl.Spec.QueueName == jobframework.QueueNameForObject(conn) &&
