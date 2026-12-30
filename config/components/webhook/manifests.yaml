@@ -297,6 +297,25 @@ webhooks:
     service:
       name: webhook-service
       namespace: system
+      path: /mutate-sparkoperator-k8s-io-v1alpha1-sparkconnect
+  failurePolicy: Fail
+  name: msparkconnect.kb.io
+  rules:
+  - apiGroups:
+    - sparkoperator.k8s.io
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    resources:
+    - sparkconnects
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: webhook-service
+      namespace: system
       path: /mutate-sparkoperator-k8s-io-v1beta2-sparkapplication
   failurePolicy: Fail
   name: msparkapplication.kb.io
@@ -731,6 +750,26 @@ webhooks:
     - UPDATE
     resources:
     - resourceflavors
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: webhook-service
+      namespace: system
+      path: /validate-sparkoperator-k8s-io-v1alpha1-sparkconnect
+  failurePolicy: Fail
+  name: vsparkconnect.kb.io
+  rules:
+  - apiGroups:
+    - sparkoperator.k8s.io
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - sparkconnects
   sideEffects: None
 - admissionReviewVersions:
   - v1
