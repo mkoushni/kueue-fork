@@ -10,7 +10,7 @@ require (
 	github.com/google/go-cmp v0.7.0
 	github.com/json-iterator/go v1.1.12
 	github.com/kubeflow/mpi-operator v0.8.0
-	github.com/kubeflow/spark-operator/v2 v2.5.0
+	github.com/kubeflow/spark-operator/v2 v2.0.0-20261230112004-f1f24fcabc2d
 	github.com/kubeflow/trainer/v2 v2.2.1
 	github.com/kubeflow/training-operator v1.9.3
 	github.com/onsi/ginkgo/v2 v2.29.0
@@ -49,6 +49,8 @@ require (
 	sigs.k8s.io/structured-merge-diff/v6 v6.4.0
 	sigs.k8s.io/yaml v1.6.0
 )
+
+replace github.com/kubeflow/spark-operator/v2 => github.com/henschwartz/c1-spark-connect-wip/v2 v2.0.0-20261230112004-f1f24fcabc2d
 
 require (
 	cel.dev/expr v0.25.2 // indirect

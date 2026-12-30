@@ -45,6 +45,7 @@ replacements:
         - webhooks.[name=mrayjob.kb.io].namespaceSelector
         - webhooks.[name=mrayservice.kb.io].namespaceSelector
         - webhooks.[name=msparkapplication.kb.io].namespaceSelector
+        - webhooks.[name=msparkconnect.kb.io].namespaceSelector
         - webhooks.[name=mstatefulset.kb.io].namespaceSelector
         - webhooks.[name=mtfjob.kb.io].namespaceSelector
         - webhooks.[name=mtrainjob.kb.io].namespaceSelector
@@ -69,6 +70,7 @@ replacements:
         - webhooks.[name=vrayjob.kb.io].namespaceSelector
         - webhooks.[name=vrayservice.kb.io].namespaceSelector
         - webhooks.[name=vsparkapplication.kb.io].namespaceSelector
+        - webhooks.[name=vsparkconnect.kb.io].namespaceSelector
         - webhooks.[name=vstatefulset.kb.io].namespaceSelector
         - webhooks.[name=vtfjob.kb.io].namespaceSelector
         - webhooks.[name=vtrainjob.kb.io].namespaceSelector

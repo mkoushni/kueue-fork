@@ -391,6 +391,7 @@ rules:
   - sparkoperator.k8s.io
   resources:
   - sparkapplications
+  - sparkconnects
   verbs:
   - delete
   - get

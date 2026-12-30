@@ -19,6 +19,9 @@ package constants
 import kueue "sigs.k8s.io/kueue/apis/kueue/v1beta2"
 
 const (
+	// SparkConnectPreemptibleAnnotation records the SparkConnect preemption opt-in on its Workload.
+	SparkConnectPreemptibleAnnotation = "kueue.x-k8s.io/spark-connect-preemptible"
+
 	// QueueLabel is the label key in the workload that holds the queue name.
 	QueueLabel = "kueue.x-k8s.io/queue-name"
 

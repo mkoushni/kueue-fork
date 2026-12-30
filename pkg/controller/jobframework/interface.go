@@ -188,11 +188,22 @@ type JobWithCustomWorkloadConditions interface {
 	CustomWorkloadConditions(wl *kueue.Workload) ([]metav1.Condition, bool)
 }
 
+// JobWithWorkloadAnnotations provides integration-owned annotations for a new Workload.
+type JobWithWorkloadAnnotations interface {
+	WorkloadAnnotations() map[string]string
+}
+
 // JobWithCustomWorkloadActivation is an optional interface that should be implemented
 // by generic jobs when custom logic is needed to determine whether the workload is active.
 type JobWithCustomWorkloadActivation interface {
 	// IsWorkloadActive returns true if the workload is active.
 	IsWorkloadActive() bool
+}
+
+// JobWithWorkloadActivationSync updates job-owned activation state without
+// overwriting deactivation by another controller.
+type JobWithWorkloadActivationSync interface {
+	SyncWorkloadActivation(wl *kueue.Workload) (changed bool)
 }
 
 // JobWithManagedBy is an optional interface that should be implemented

@@ -26,3 +26,4 @@ The tasks below show you how to run Kueue managed Kubeflow Trainer v1 Jobs.
 
 ### [Spark Operator](https://github.com/kubeflow/spark-operator) Integration
 - [Run a Kueue managed Kubeflow SparkApplication](/docs/tasks/run/kubeflow/sparkapplications/)
+- [Run a Kueue managed SparkConnect](/docs/tasks/run/kubeflow/sparkconnects/)

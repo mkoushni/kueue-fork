@@ -418,13 +418,9 @@ func (r *JobReconciler) ReconcileGenericJob(ctx context.Context, req ctrl.Reques
 		}
 	}
 
-	if jobact, ok := job.(JobWithCustomWorkloadActivation); wl != nil && ok {
-		active := jobact.IsWorkloadActive()
-		if workload.IsActive(wl) != active {
-			wl.Spec.Active = new(active)
-			if err := r.client.Update(ctx, wl); err != nil {
-				return ctrl.Result{}, err
-			}
+	if wl != nil && syncWorkloadActivation(job, wl) {
+		if err := r.client.Update(ctx, wl); err != nil {
+			return ctrl.Result{}, err
 		}
 	}
 
@@ -587,7 +583,7 @@ func (r *JobReconciler) ReconcileGenericJob(ctx context.Context, req ctrl.Reques
 	// 7. handle job is suspended.
 	if job.IsSuspended() {
 		// start the job if the workload has been admitted, and the job is still suspended
-		if workload.IsAdmitted(wl) {
+		if workload.IsActive(wl) && workload.IsAdmitted(wl) {
 			log.V(2).Info("Job admitted, unsuspending")
 			err := r.startJob(ctx, job, object, wl)
 			if err != nil {
@@ -1553,6 +1549,7 @@ func (r *JobReconciler) updateWorkloadToMatchJob(ctx context.Context, job Generi
 		return nil, fmt.Errorf("can't construct workload for update: %w", err)
 	}
 	wl.Spec = newWl.Spec
+	syncWorkloadActivation(job, wl)
 	if err = r.client.Update(ctx, wl); err != nil {
 		return nil, fmt.Errorf("updating existed workload: %w", err)
 	}
@@ -1699,6 +1696,11 @@ func ConstructWorkload(ctx context.Context, c client.Client, job GenericJob, lab
 	}
 
 	wl := NewWorkload(newWorkloadName(job), object, podSets, labelKeysToCopy)
+	if source, ok := job.(JobWithWorkloadAnnotations); ok {
+		for key, value := range source.WorkloadAnnotations() {
+			metav1.SetMetaDataAnnotation(&wl.ObjectMeta, key, value)
+		}
+	}
 	if wl.Labels == nil {
 		wl.Labels = make(map[string]string)
 	}
@@ -1792,11 +1794,26 @@ func (r *JobReconciler) prepareWorkload(ctx context.Context, job GenericJob, wl 
 
 	wl.Spec.PodSets = clearMinCountsIfFeatureDisabled(wl.Spec.PodSets)
 
+	wl.Spec.Active = active
+
 	if WorkloadSliceEnabled(job) {
 		return prepareWorkloadSlice(ctx, r.client, job, wl)
 	}
-	wl.Spec.Active = active
 	return nil
+}
+
+func syncWorkloadActivation(job GenericJob, wl *kueue.Workload) bool {
+	if jobSync, ok := job.(JobWithWorkloadActivationSync); ok {
+		return jobSync.SyncWorkloadActivation(wl)
+	}
+	if jobAct, ok := job.(JobWithCustomWorkloadActivation); ok {
+		active := jobAct.IsWorkloadActive()
+		if workload.IsActive(wl) != active {
+			wl.Spec.Active = &active
+			return true
+		}
+	}
+	return false
 }
 
 func ExtractPriority(ctx context.Context, c client.Client, obj client.Object, podSets []kueue.PodSet, customPriorityClassFunc func() string) (*kueue.PriorityClassRef, int32, error) {
@@ -1910,6 +1927,7 @@ func (r *JobReconciler) handleJobWithNoWorkload(ctx context.Context, job Generic
 	if err != nil {
 		return err
 	}
+	syncWorkloadActivation(job, wl)
 	if err = r.client.Create(ctx, wl); err != nil {
 		return err
 	}
